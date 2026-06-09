@@ -15,6 +15,12 @@ Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard
 // Route Search harus didefinisikan SEBELUM resource route agar tidak konflik
 Route::get('/buku/search', [BukuController::class, 'search'])->name('buku.search');
 
+// Route Export CSV harus didefinisikan SEBELUM resource route agar tidak konflik
+Route::get('/buku/export', [BukuController::class, 'export'])->name('buku.export');
+
+// Route Bulk Delete
+Route::post('/buku/bulk-delete', [BukuController::class, 'bulkDelete'])->name('buku.bulk-delete');
+
 // Resource route untuk Buku
 Route::resource('buku', BukuController::class);
 

@@ -58,9 +58,14 @@
     <h1 class="fw-bold mb-0">
         <i class="bi bi-book text-primary"></i> Daftar Buku
     </h1>
-    <a href="{{ route('buku.create') }}" class="btn btn-primary">
-        <i class="bi bi-plus-circle"></i> Tambah Buku
-    </a>
+    <div class="d-flex gap-2">
+        <a href="{{ route('buku.export') }}" class="btn btn-success">
+            <i class="bi bi-download"></i> Export CSV
+        </a>
+        <a href="{{ route('buku.create') }}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> Tambah Buku
+        </a>
+    </div>
 </div>
 
 {{-- ===== Statistik Mini Cards ===== --}}
@@ -201,25 +206,58 @@
 @endif
 
 {{-- ===== Daftar Buku menggunakan BukuCard Component ===== --}}
-@forelse ($bukus as $buku)
-    <x-buku-card :buku="$buku" :show-actions="true" />
-@empty
-<div class="text-center py-5">
-    <i class="bi bi-search text-muted" style="font-size:3.5rem;"></i>
-    <h5 class="text-muted mt-3">Tidak ada buku ditemukan</h5>
-    @if(request()->hasAny(['keyword', 'kategori', 'tahun', 'ketersediaan']))
-    <p class="text-muted small">Coba ubah kata kunci atau filter pencarian Anda.</p>
-    <a href="{{ route('buku.index') }}" class="btn btn-outline-primary mt-2">
-        <i class="bi bi-arrow-clockwise"></i> Tampilkan Semua Buku
-    </a>
-    @else
-    <p class="text-muted small">Belum ada data buku di perpustakaan.</p>
-    <a href="{{ route('buku.create') }}" class="btn btn-primary mt-2">
-        <i class="bi bi-plus-circle"></i> Tambah Buku Pertama
-    </a>
+<form action="{{ route('buku.bulk-delete') }}" method="POST" id="form-bulk-delete">
+    @csrf
+
+    @if($bukus->count() > 0)
+    {{-- Toolbar Bulk Actions --}}
+    <div class="d-flex align-items-center justify-content-between mb-3 p-3 bg-white rounded-3 shadow-sm border" id="bulk-toolbar">
+        <div class="d-flex align-items-center gap-2">
+            <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" id="select-all" title="Pilih Semua">
+                <label class="form-check-label fw-semibold" for="select-all">
+                    Pilih Semua
+                </label>
+            </div>
+            <span class="text-muted small" id="selected-count">0 dipilih</span>
+        </div>
+        <button type="submit" class="btn btn-danger btn-sm" id="btn-bulk-delete" disabled>
+            <i class="bi bi-trash3-fill"></i> Hapus Terpilih
+        </button>
+    </div>
     @endif
-</div>
-@endforelse
+
+    @forelse ($bukus as $buku)
+        {{-- Checkbox wrapper per buku --}}
+        <div class="d-flex align-items-start gap-2 mb-0">
+            <div class="pt-3 ps-1">
+                <input class="form-check-input buku-checkbox" type="checkbox"
+                    name="buku_ids[]" value="{{ $buku->id }}"
+                    id="buku-{{ $buku->id }}">
+            </div>
+            <div class="flex-grow-1">
+                <x-buku-card :buku="$buku" :show-actions="true" />
+            </div>
+        </div>
+    @empty
+    <div class="text-center py-5">
+        <i class="bi bi-search text-muted" style="font-size:3.5rem;"></i>
+        <h5 class="text-muted mt-3">Tidak ada buku ditemukan</h5>
+        @if(request()->hasAny(['keyword', 'kategori', 'tahun', 'ketersediaan']))
+        <p class="text-muted small">Coba ubah kata kunci atau filter pencarian Anda.</p>
+        <a href="{{ route('buku.index') }}" class="btn btn-outline-primary mt-2">
+            <i class="bi bi-arrow-clockwise"></i> Tampilkan Semua Buku
+        </a>
+        @else
+        <p class="text-muted small">Belum ada data buku di perpustakaan.</p>
+        <a href="{{ route('buku.create') }}" class="btn btn-primary mt-2">
+            <i class="bi bi-plus-circle"></i> Tambah Buku Pertama
+        </a>
+        @endif
+    </div>
+    @endforelse
+
+</form>
 
 {{-- ===== Footer info count ===== --}}
 @if ($bukus->count() > 0)
@@ -236,6 +274,100 @@
     document.querySelectorAll('#form-search select').forEach(function(el) {
         el.addEventListener('change', function() {
             document.getElementById('form-search').submit();
+        });
+    });
+
+    // SweetAlert confirmation untuk delete (single)
+    document.querySelectorAll('.btn-delete').forEach(button => {
+        button.addEventListener('click', function(e) {
+            e.preventDefault();
+            const form = this.closest('form');
+            const judul = this.getAttribute('data-judul');
+            
+            Swal.fire({
+                title: 'Konfirmasi Hapus',
+                text: `Apakah Anda yakin ingin menghapus buku "${judul}"?`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Ya, Hapus!',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    form.submit();
+                }
+            });
+        });
+    });
+
+    // ─── Bulk Delete ───────────────────────────────────────────
+    const selectAll     = document.getElementById('select-all');
+    const btnBulkDelete = document.getElementById('btn-bulk-delete');
+    const selectedCount = document.getElementById('selected-count');
+    const formBulk      = document.getElementById('form-bulk-delete');
+
+    function updateBulkState() {
+        const checked = document.querySelectorAll('input.buku-checkbox:checked');
+        const total   = document.querySelectorAll('input.buku-checkbox');
+        const count   = checked.length;
+
+        if (selectedCount) selectedCount.textContent = count + ' dipilih';
+        if (btnBulkDelete) btnBulkDelete.disabled = count === 0;
+        if (selectAll) selectAll.indeterminate = count > 0 && count < total.length;
+        if (selectAll && count === total.length && total.length > 0) selectAll.checked = true;
+        if (selectAll && count === 0) selectAll.checked = false;
+    }
+
+    // Select All / Deselect All
+    if (selectAll) {
+        selectAll.addEventListener('change', function() {
+            document.querySelectorAll('input[name="buku_ids[]"]').forEach(cb => {
+                cb.checked = this.checked;
+            });
+            updateBulkState();
+        });
+    }
+
+    // Individual checkbox change
+    document.querySelectorAll('input.buku-checkbox').forEach(cb => {
+        cb.addEventListener('change', updateBulkState);
+    });
+
+    // Confirm sebelum bulk delete
+    if (formBulk) {
+        formBulk.addEventListener('submit', function(e) {
+            const checked = document.querySelectorAll('input.buku-checkbox:checked');
+            if (checked.length === 0) {
+                e.preventDefault();
+                return;
+            }
+            e.preventDefault();
+            Swal.fire({
+                title: 'Konfirmasi Hapus Massal',
+                text: `Anda akan menghapus ${checked.length} buku sekaligus. Tindakan ini tidak dapat dibatalkan!`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Ya, Hapus Semua!',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    formBulk.submit();
+                }
+            });
+        });
+    }
+
+    // Loading state saat submit form search
+    document.querySelectorAll('#form-search').forEach(form => {
+        form.addEventListener('submit', function() {
+            const submitBtn = this.querySelector('button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Mencari...';
+            }
         });
     });
 </script>

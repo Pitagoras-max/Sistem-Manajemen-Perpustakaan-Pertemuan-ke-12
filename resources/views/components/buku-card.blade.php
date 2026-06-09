@@ -73,17 +73,26 @@
             {{-- ===== Action Buttons ===== --}}
             @if ($showActions)
             <div class="col-auto text-end">
-                <div class="d-flex flex-column gap-2">
-                    <a href="{{ route('buku.show', $buku->id) }}"
-                       class="btn btn-sm btn-outline-primary"
-                       style="min-width:80px;">
-                        <i class="bi bi-eye me-1"></i>Detail
+                <div class="btn-group-vertical d-grid gap-2">
+                    <a href="{{ route('buku.show', $buku->id) }}" class="btn btn-sm btn-info text-white" style="min-width:80px;">
+                        <i class="bi bi-eye"></i> Detail
                     </a>
-                    <a href="{{ route('buku.edit', $buku->id) }}"
-                       class="btn btn-sm btn-outline-warning"
-                       style="min-width:80px;">
-                        <i class="bi bi-pencil me-1"></i>Edit
+                    <a href="{{ route('buku.edit', $buku->id) }}" class="btn btn-sm btn-warning" style="min-width:80px;">
+                        <i class="bi bi-pencil"></i> Edit
                     </a>
+                    
+                    {{-- Delete Button dengan SweetAlert --}}
+                    <form action="{{ route('buku.destroy', $buku->id) }}" 
+                          method="POST" 
+                          class="d-inline delete-form">
+                        @csrf
+                        @method('DELETE')
+                        <button type="button" class="btn btn-sm btn-danger w-100 btn-delete" 
+                                data-judul="{{ $buku->judul }}"
+                                style="min-width:80px;">
+                            <i class="bi bi-trash"></i> Hapus
+                        </button>
+                    </form>
                 </div>
             </div>
             @endif
